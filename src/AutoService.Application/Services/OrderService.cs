@@ -13,6 +13,22 @@ public class OrderService(IAutoServiceSession session)
     : CrudService<Order, OrderRequest, OrderDto>(session, session.Orders), IOrderService
 {
     /// <inheritdoc />
+    public Task<IReadOnlyList<int>> ImportAsync(IReadOnlyList<OrderRequest> requests, CancellationToken cancellationToken) =>
+        Session.ExecuteWriteAsync<IReadOnlyList<int>>(async () =>
+        {
+            var ids = new List<int>(requests.Count);
+            foreach (var request in requests)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var order = await AddAsync(request);
+                ids.Add(order.Id);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return ids;
+        });
+
+    /// <inheritdoc />
     protected override async Task<Order> BuildAsync(OrderRequest request, int id)
     {
         var car = await ReferenceAsync(Session.Cars, request.CarId!.Value, "Автомобиль");
@@ -23,7 +39,7 @@ public class OrderService(IAutoServiceSession session)
         {
             throw new DomainValidationException("Один или несколько видов работ не существуют.");
         }
-        var original = await Session.Orders.GetByIdAsync(id);
+        var original = id == 0 ? null : await Session.Orders.GetByIdAsync(id);
         // После продажи автомобиля клиент в истории заказа остаётся прежним.
         var keepsCustomer = original?.CarId == car.Id && original.ClientId == client.Id;
         if (car.OwnerId != client.Id && !keepsCustomer)

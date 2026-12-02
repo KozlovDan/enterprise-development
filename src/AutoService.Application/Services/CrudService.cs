@@ -29,11 +29,15 @@ public abstract class CrudService<TEntity, TRequest, TDto>(
 
     /// <inheritdoc />
     public Task<TDto> CreateAsync(TRequest request) => Session.ExecuteWriteAsync(async () =>
+        ToDto(await AddAsync(request)));
+
+    /// <summary>Проверяет и добавляет объект в рамках уже начатой операции записи.</summary>
+    protected async Task<TEntity> AddAsync(TRequest request)
     {
         Validate(request);
         var entity = await BuildAsync(request, 0);
-        return ToDto(await repository.AddAsync(entity));
-    });
+        return await repository.AddAsync(entity);
+    }
 
     /// <inheritdoc />
     public Task UpdateAsync(int id, TRequest request) => Session.ExecuteWriteAsync(async () =>

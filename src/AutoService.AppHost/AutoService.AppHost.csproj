@@ -16,6 +16,7 @@
     <PackageReference Include="Aspire.Hosting.MySql" Version="13.6.5" />
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
     <ProjectReference Include="../AutoService.Api/AutoService.Api.csproj" />
+    <ProjectReference Include="../AutoService.Generator/AutoService.Generator.csproj" />
     <ProjectReference Include="../AutoService.Migrations/AutoService.Migrations.csproj" />
   </ItemGroup>
 </Project>

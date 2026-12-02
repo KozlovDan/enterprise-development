@@ -11,6 +11,7 @@
     <ProjectReference Include="../AutoService.Application/AutoService.Application.csproj" />
     <ProjectReference Include="../AutoService.Infrastructure.MySql/AutoService.Infrastructure.MySql.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+    <PackageReference Include="Grpc.AspNetCore.Server" Version="2.83.0" />
     <PackageReference Include="Scalar.AspNetCore" Version="2.18.3" />
   </ItemGroup>
 </Project>

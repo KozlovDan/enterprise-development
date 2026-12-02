@@ -1,19 +1,31 @@
 using System.Text.Json.Serialization;
+using AutoService.Api.Grpc;
 using AutoService.Api.Infrastructure;
 using AutoService.Application.Interfaces;
 using AutoService.Application.Services;
 using AutoService.Domain.Interfaces;
 using AutoService.Infrastructure.MySql;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Configuration.GetValue<int?>("Grpc:Port") is { } grpcPort)
+{
+    var httpPort = builder.Configuration.GetValue<int?>("Rest:Port") ?? 5080;
+    builder.WebHost.ConfigureKestrel(options =>
+    {
+        options.ListenLocalhost(httpPort);
+        options.ListenLocalhost(grpcPort, endpoint => endpoint.Protocols = HttpProtocols.Http2);
+    });
+}
+builder.Services.AddGrpc(options => options.MaxReceiveMessageSize = 16 * 1024);
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
 {
     document.Info.Title = "Автосервис";
-    document.Info.Description = "Лабораторная работа №3. Козлов Данила, группа 6412. Вариант 46.";
+    document.Info.Description = "Лабораторная работа №4. Козлов Данила, группа 6412. Вариант 46.";
     return Task.CompletedTask;
 }));
 builder.Services.AddProblemDetails();
@@ -44,5 +56,6 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
 }
 app.MapControllers();
+app.MapGrpcService<OrderImportService>().ExcludeFromDescription();
 app.MapGet("/health", () => Results.Ok()).ExcludeFromDescription();
 app.Run();

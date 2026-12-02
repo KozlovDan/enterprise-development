@@ -1,14 +1,15 @@
 # AutoService — автосервис
 
-Лабораторная работа №3 «ORM» по курсу [«Разработка корпоративных приложений»](https://github.com/itsecd/enterprise-development).
+Лабораторная работа №4 «Инфраструктура» по курсу [«Разработка корпоративных приложений»](https://github.com/itsecd/enterprise-development).
 
 **Козлов Данила Александрович, группа 6412-100503D. Вариант 46.**
 Предметная область — автосервис, СУБД — MySQL, взаимодействие сервисов — gRPC.
 
 Предыдущие работы: [классы и LINQ, №55](https://github.com/itsecd/enterprise-development/pull/55),
-[REST API, №96](https://github.com/itsecd/enterprise-development/pull/96).
-В третьей работе сервер сохраняет данные в MySQL через Entity Framework Core 10.
-Генератор по gRPC относится к четвёртой лабораторной.
+[REST API, №96](https://github.com/itsecd/enterprise-development/pull/96),
+[MySQL и Aspire, №171](https://github.com/itsecd/enterprise-development/pull/171).
+В четвёртой работе отдельное приложение на Bogus создаёт заказы и передаёт их в API по gRPC.
+Сервер проверяет заказы и записывает их в MySQL.
 
 ## Запуск через Aspire
 
@@ -25,9 +26,10 @@ dotnet run --project src/AutoService.AppHost
 
 1. `mysql` — контейнер MySQL 8.4, данные хранятся в томе `autoservice-mysql-data`;
 2. `migrations` — приложение, создающее таблицы и начальные записи;
-3. `api` — сервер, запускающийся после успешного завершения миграций.
+3. `api` — сервер, запускающийся после успешного завершения миграций;
+4. `generator` — генератор, запускающийся после успешной проверки готовности API.
 
-Откройте HTTP-ссылку ресурса `api` и добавьте `/scalar` для интерактивной документации
+Откройте ссылку `http` ресурса `api` и добавьте `/scalar` для интерактивной документации
 или `/openapi/v1.json` для спецификации. Порт назначает Aspire.
 Если миграции завершатся с ошибкой, API останется в ожидании.
 Перезапуск AppHost сохраняет данные в именованном томе; миграции повторно не добавляют начальные записи.
@@ -42,6 +44,24 @@ dotnet run --project src/AutoService.AppHost
 Маршруты API из второй работы сохранены:
 
 ![Интерактивная документация API автосервиса](docs/images/scalar.jpg)
+
+## Генерация заказов
+
+При запуске AppHost генератор добавляет пять заказов и завершает работу. Количество
+можно переопределить настройкой AppHost, например `dotnet run --project src/AutoService.AppHost -- --Generator:OrderCount=10`.
+В журнале `generator` появятся идентификаторы сохранённых заказов. Их можно открыть
+в Scalar через `GET /api/orders/{id}`. Каждый новый запуск генератора добавляет новую партию.
+
+Генератор запрашивает у API текущих владельцев автомобилей и виды работ, подходящие
+механикам по специализации. Bogus выбирает автомобиль, механика, работы и даты.
+Идентификаторы назначает MySQL. Контракт потока находится в
+[`order_import.proto`](src/AutoService.Contracts/Protos/order_import.proto).
+
+`Import` принимает от 1 до 100 заказов отдельными сообщениями одного gRPC-потока.
+После закрытия потока API проверяет и сохраняет всю партию в транзакции.
+Ошибка любого заказа откатывает партию. Успешный ответ содержит идентификаторы
+заказов в порядке отправки. Генератор не переотправляет поток автоматически.
+Для локального запуска Aspire выделяет отдельный порт HTTP/2 на loopback рядом с REST-портом.
 
 ## Подключение к существующему MySQL
 
@@ -58,16 +78,23 @@ dotnet run --project src/AutoService.Api --launch-profile http
 При таком запуске Scalar доступен по адресу [http://localhost:5080/scalar](http://localhost:5080/scalar).
 Миграции применяются отдельным приложением, API самостоятельно схему не изменяет.
 
+Для ручной отправки заказов запустите API с `$env:Grpc__Port = '5081'`. Затем в другом терминале выполните:
+
+```powershell
+dotnet run --project src/AutoService.Generator -- --Generator:ApiAddress=http://localhost:5081 --Generator:OrderCount=5
+```
+
 ## Структура
 
 | Проект | Назначение |
 | --- | --- |
 | `AutoService.Domain` | Клиенты, автомобили, механики, виды работ, заказы; интерфейсы хранилища и начальные данные |
-| `AutoService.Contracts` | Входные и выходные DTO, валидация входных данных; без зависимости от Domain |
+| `AutoService.Contracts` | DTO, валидация входных данных и общий контракт gRPC |
 | `AutoService.Application` | Сервисы: проверка связей, выполнение операций, преобразование в DTO |
 | `AutoService.Infrastructure.MySql` | Контекст EF Core, конфигурации таблиц, миграции и SQL-запросы |
 | `AutoService.Migrations` | Однократное применение миграций перед запуском API |
-| `AutoService.AppHost` | Оркестрация MySQL, миграций и API через Aspire |
+| `AutoService.AppHost` | Запуск MySQL, миграций, API и генератора через Aspire |
+| `AutoService.Generator` | Генерация заказов на Bogus и отправка клиентского потока gRPC. Из проектов решения использует только Contracts |
 | `AutoService.Infrastructure.InMemory` | Реализация предыдущей лабораторной для unit-тестов; API на неё не ссылается |
 | `AutoService.Api` | Контроллеры ASP.NET Core, обработка ошибок, логирование, OpenAPI и Scalar |
 | `AutoService.Tests` | xUnit v3: LINQ-тесты, HTTP-проверки на MySQL и проверки миграций |
@@ -212,10 +239,9 @@ Unit-тесты первой работы сохранены.
 dotnet test tests/AutoService.AspireTests --configuration Release --no-build
 ```
 
-Этот тест ссылается на AppHost, запускает контейнер MySQL, ждёт миграций и готовности API,
-проверяет исходные заказы, сумму работ и создание клиента. Используется временный контейнер
-без постоянного тома и отдельный случайный пароль. Это тест через `Aspire.Hosting.Testing`,
-а не только через `WebApplicationFactory`.
+Тест Aspire запускает MySQL, ждёт миграций, готовности API и завершения генератора,
+затем проверяет, что в базу данных добавились три заказа. Отдельные тесты gRPC подтверждают
+сохранение нескольких сообщений и откат всей партии, если второй заказ не прошёл проверку.
 
 GitHub Actions поднимает MySQL для HTTP-тестов и отдельно проверяет запуск Aspire.
 Результаты сохраняются в артефакты workflow.
@@ -231,3 +257,6 @@ dotnet ef database update --project src/AutoService.Infrastructure.MySql
 ```
 
 Учтённые замечания из ревью других третьих работ собраны в [docs/lab3-review-notes.md](docs/lab3-review-notes.md).
+В четвёртой работе генератор ждёт готовности API, а размер партии и таймаут вынесены в настройки.
+[Ревью №197](https://github.com/itsecd/enterprise-development/pull/197#discussion_r4740563519),
+[ревью №193](https://github.com/itsecd/enterprise-development/pull/193#discussion_r4768482724).

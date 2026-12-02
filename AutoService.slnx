@@ -7,6 +7,7 @@
     <Project Path="src/AutoService.Infrastructure.MySql/AutoService.Infrastructure.MySql.csproj" />
     <Project Path="src/AutoService.AppHost/AutoService.AppHost.csproj" />
     <Project Path="src/AutoService.Migrations/AutoService.Migrations.csproj" />
+    <Project Path="src/AutoService.Generator/AutoService.Generator.csproj" />
     <Project Path="src/AutoService.Api/AutoService.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">

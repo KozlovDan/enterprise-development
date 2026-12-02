@@ -5,6 +5,9 @@ namespace AutoService.Application.Interfaces;
 /// <summary>Операции с заказами.</summary>
 public interface IOrderService : ICrudService<OrderRequest, OrderDto>
 {
+    /// <summary>Проверяет и сохраняет всю партию заказов в одной транзакции.</summary>
+    public Task<IReadOnlyList<int>> ImportAsync(IReadOnlyList<OrderRequest> requests, CancellationToken cancellationToken);
+
     /// <summary>Возвращает автомобиль заказа.</summary>
     public Task<CarDto> GetCarAsync(int id);
     /// <summary>Возвращает клиента заказа.</summary>

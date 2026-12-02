@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package autoservice.orders.v1;
+option csharp_namespace = "AutoService.Contracts.Grpc";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+service OrderImport {
+  // Текущие владельцы автомобилей и подходящие работы для каждого механика.
+  rpc GetReferences (google.protobuf.Empty) returns (OrderReferences);
+  // Партия заказов сохраняется целиком после завершения потока.
+  rpc Import (stream GeneratedOrder) returns (ImportResult);
+}
+
+message OrderReferences {
+  repeated CarOwner cars = 1;
+  repeated MechanicWork mechanics = 2;
+}
+
+message CarOwner {
+  int32 car_id = 1;
+  int32 client_id = 2;
+}
+
+message MechanicWork {
+  int32 mechanic_id = 1;
+  repeated int32 work_type_ids = 2;
+}
+
+message GeneratedOrder {
+  int32 car_id = 1;
+  int32 client_id = 2;
+  int32 mechanic_id = 3;
+  repeated int32 work_type_ids = 4;
+  google.protobuf.Timestamp accepted_at = 5;
+  google.protobuf.Timestamp returned_at = 6;
+}
+
+message ImportResult {
+  // Идентификаторы сохранённых заказов в порядке отправки.
+  repeated int32 order_ids = 1;
+}
