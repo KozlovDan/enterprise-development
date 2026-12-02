@@ -10,6 +10,7 @@ using System.Text.Json.Serialization;
 namespace AutoService.Tests.Api;
 
 /// <summary>HTTP-сервер и отдельная база MySQL с исходными данными для каждого теста.</summary>
+[Collection("MySQL")]
 public abstract class ApiTestBase : IAsyncLifetime
 {
     /// <summary>Параметры чтения строковых перечислений из API.</summary>

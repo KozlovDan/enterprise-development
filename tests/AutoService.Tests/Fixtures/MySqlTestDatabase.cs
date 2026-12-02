@@ -6,6 +6,7 @@ using MySql.Data.MySqlClient;
 namespace AutoService.Tests.Fixtures;
 
 /// <summary>Отдельная временная база MySQL для каждого теста.</summary>
+/// <remarks>Коллекция MySQL запускает тесты по одному: драйвер использует общий кэш TLS для разных строк подключения.</remarks>
 public sealed class MySqlTestDatabase : IAsyncDisposable
 {
     /// <summary>Строка подключения только к временной базе.</summary>
